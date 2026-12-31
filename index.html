@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Shady Oaks Disc Jam! — Orangevale, CA 3D Disc Golf</title>
+  <link rel="icon" type="image/png" href="./assets/disc_driver.png" />
+  <meta name="description" content="A 3D PaRappa-style paper-cutout disc golf game set at Shady Oaks Disc Golf Course in Orangevale, California, with Tiger Woods shot control and Mario Tennis arcade action!" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Action Speedlines & Comic Callout Layer -->
+    <div id="speedlines-overlay" class="hidden" aria-hidden="true"></div>
+    <div id="callout-stage" aria-live="polite"></div>
+
+    <!-- TOP HUD BAR -->
+    <header id="hud-top" class="hud-hidden">
+      <div class="hud-pill hole-card">
+        <div class="hole-badge" id="hud-hole-num">HOLE 1</div>
+        <div class="hole-meta">
+          <div class="hole-name" id="hud-hole-name">Final 9 Opener</div>
+          <div class="hole-sub">
+            <span id="hud-par">PAR 3</span>
+            <span class="dot">•</span>
+            <span id="hud-dist">258 FT</span>
+            <span class="dot">•</span>
+            <span id="hud-stroke">STROKE 1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-pill wind-card" title="Current Orangevale breeze">
+        <div class="wind-compass" id="wind-arrow">➤</div>
+        <div class="wind-info">
+          <div class="wind-label">WIND</div>
+          <div class="wind-val" id="hud-wind">4 MPH</div>
+        </div>
+      </div>
+
+      <div class="hud-pill groove-card">
+        <div class="groove-top">
+          <span class="groove-title">⚡ GROOVE</span>
+          <span class="groove-pts" id="hud-points">0 PTS</span>
+        </div>
+        <div class="groove-track">
+          <div class="groove-fill" id="groove-fill"></div>
+          <div class="groove-marker" title="Super Shot Ready (50%)"></div>
+        </div>
+        <div class="groove-status" id="groove-status">FILL TO 50% FOR SUPER SHOT!</div>
+      </div>
+
+      <div class="hud-pill score-card">
+        <div class="score-block">
+          <span class="score-label">ROUND</span>
+          <span class="score-val" id="hud-total-score">E</span>
+        </div>
+        <button id="btn-scorecard" class="comic-btn mini-btn" title="Course Map & Scorecard">📋</button>
+        <button id="btn-music" class="comic-btn mini-btn" title="Toggle Funky Groove Audio">🔊</button>
+      </div>
+    </header>
+
+    <!-- CADDY TIP BANNER -->
+    <div id="caddy-tip-bar" class="hud-hidden">
+      <span class="caddy-icon">🌳</span>
+      <span id="caddy-tip-text">Shady Oaks Community Park — Orangevale, CA</span>
+      <span class="to-pin-pill" id="hud-to-pin">258 FT TO PIN</span>
+    </div>
+
+    <!-- LEFT SIDE: MARIO TENNIS SHOT STYLES + TIGER WOODS SHAPING -->
+    <aside id="hud-left" class="hud-hidden">
+      <div class="panel-box shot-style-panel">
+        <div class="panel-title">SHOT STYLE</div>
+        <div class="shot-buttons">
+          <button class="shot-btn active" data-shot="FLAT" id="btn-shot-flat">
+            <span class="shot-dot flat"></span>
+            <span class="shot-txt"><strong>FLAT LASER</strong><small>Straight &amp; Crisp</small></span>
+          </button>
+          <button class="shot-btn" data-shot="HYZER" id="btn-shot-hyzer">
+            <span class="shot-dot hyzer"></span>
+            <span class="shot-txt"><strong>HYZER SPIKE</strong><small>High Arc &amp; Stick</small></span>
+          </button>
+          <button class="shot-btn" data-shot="SCURVE" id="btn-shot-scurve">
+            <span class="shot-dot scurve"></span>
+            <span class="shot-txt"><strong>S-CURVE FLEX</strong><small>Bends Around Oaks</small></span>
+          </button>
+          <button class="shot-btn super-btn" data-shot="SUPER" id="btn-shot-super">
+            <span class="shot-dot super"></span>
+            <span class="shot-txt"><strong>★ SUPER SHOT</strong><small>50% Groove Burst!</small></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-box shape-panel">
+        <div class="panel-title">THROW &amp; TILT</div>
+        <div class="hand-toggle">
+          <button class="comic-btn toggle-btn active" id="btn-backhand">BACKHAND</button>
+          <button class="comic-btn toggle-btn" id="btn-forehand">FOREHAND</button>
+        </div>
+        <div class="tilt-row">
+          <button class="comic-btn tilt-step" id="btn-tilt-left" title="More Hyzer (Q)">Q ↺</button>
+          <div class="tilt-readout">
+            <div class="disc-tilt-bar" id="disc-tilt-bar"></div>
+            <span id="tilt-label">FLAT 0°</span>
+          </div>
+          <button class="comic-btn tilt-step" id="btn-tilt-right" title="More Anhyzer (E)">E ↻</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT SIDE: TIGER WOODS SWING PAD + CAMERA + AIR CURL -->
+    <aside id="hud-right" class="hud-hidden">
+      <div class="panel-box cam-panel">
+        <button class="comic-btn cam-btn" id="btn-scout-cam">🔭 SCOUT PIN [C]</button>
+        <button class="comic-btn cam-btn secondary" id="btn-reset-aim">🎯 AIM PIN [R]</button>
+      </div>
+
+      <!-- Tiger Woods True-Swing / Snap Meter -->
+      <div class="panel-box swing-panel" id="swing-panel">
+        <div class="panel-title" id="swing-title">SWING METER</div>
+        <div class="swing-gauge-wrap" id="swing-pad" title="Drag down to wind up, flick up to throw! Or hold SPACE!">
+          <div class="swing-zone sweet-zone"></div>
+          <div class="swing-zone good-zone"></div>
+          <div class="swing-fill" id="swing-fill"></div>
+          <div class="swing-needle" id="swing-needle"></div>
+          <div class="swing-snap-line" id="swing-snap-line"></div>
+          <div class="swing-label-overlay" id="swing-hint">DRAG ↓ THEN ↑<br/>OR HOLD SPACE</div>
+        </div>
+        <button class="comic-btn throw-big-btn" id="btn-throw-action">🥏 HOLD TO THROW</button>
+      </div>
+
+      <!-- In-flight Tiger Woods Air Curl Booster -->
+      <div class="panel-box air-curl-panel hidden" id="air-curl-panel">
+        <div class="panel-title">⚡ AIR CURL BOOST!</div>
+        <div class="curl-hint">TAP <strong>A / D</strong> OR <strong>SPACE</strong> MID-FLIGHT!</div>
+        <div class="curl-buttons">
+          <button class="comic-btn curl-btn" id="btn-curl-left">↺ CURL L</button>
+          <button class="comic-btn curl-btn boost" id="btn-curl-boost">🔥 BOOST</button>
+          <button class="comic-btn curl-btn" id="btn-curl-right">CURL R ↻</button>
+        </div>
+        <div class="curl-energy-bar"><div id="curl-energy-fill"></div></div>
+      </div>
+    </aside>
+
+    <!-- BOTTOM HUD: DISC BAG + AIM CONTROLS -->
+    <footer id="hud-bottom" class="hud-hidden">
+      <div class="aim-nudgers">
+        <button class="comic-btn aim-btn" id="btn-aim-left" title="Aim Left (A / ←)">◀ AIM</button>
+        <button class="comic-btn aim-btn" id="btn-aim-right" title="Aim Right (D / →)">AIM ▶</button>
+      </div>
+      <div class="disc-bag" id="disc-bag"></div>
+    </footer>
+
+    <!-- HOLE COMPLETE / SUMMARY BANNER -->
+    <div id="hole-complete-modal" class="modal-backdrop hidden">
+      <div class="comic-modal">
+        <div class="result-badge" id="result-badge">BIRDIE!</div>
+        <h2 id="result-hole-title">Hole 1 Complete</h2>
+        <div class="result-stats">
+          <div class="stat-tile"><span>STROKES</span><strong id="res-strokes">2</strong></div>
+          <div class="stat-tile"><span>PAR</span><strong id="res-par">3</strong></div>
+          <div class="stat-tile"><span>ROUND</span><strong id="res-total">-1</strong></div>
+          <div class="stat-tile"><span>STYLE PTS</span><strong id="res-pts">450</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button class="comic-btn primary-lg" id="btn-next-hole">NEXT HOLE ▶</button>
+          <button class="comic-btn secondary-lg" id="btn-replay-hole">↺ REPLAY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCORECARD & HOLE SELECT MODAL -->
+    <div id="scorecard-modal" class="modal-backdrop hidden">
+      <div class="comic-modal wide-modal">
+        <div class="modal-header-row">
+          <h2>🌳 SHADY OAKS — ORANGEVALE, CA</h2>
+          <button class="comic-btn mini-btn" id="btn-close-scorecard">✕</button>
+        </div>
+        <p class="modal-sub">Est. 1982 • Orangevale Community Park • Par 54 • 5,152 ft — Click any hole to jump right to its tee pad!</p>
+        <div class="scorecard-grid" id="scorecard-grid"></div>
+        <div class="modal-actions">
+          <button class="comic-btn secondary-lg" id="btn-restart-round">🔄 NEW 18-HOLE ROUND</button>
+          <button class="comic-btn primary-lg" id="btn-resume-game">BACK TO COURSE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TITLE SCREEN OVERLAY -->
+    <div id="title-screen">
+      <div class="title-card">
+        <img src="./assets/logo_title.png" alt="Shady Oaks Disc Jam" class="title-logo" />
+        <div class="title-location-tag">ORANGEVALE, CALIFORNIA • 18-HOLE 3D COURSE</div>
+        <div class="title-preview-strip">
+          <img src="./assets/golfer_windup.png" alt="Disc Golfer" class="strip-sprite bounce-a" />
+          <img src="./assets/basket_chains.png" alt="Mach-X Basket" class="strip-sprite bounce-b" />
+          <img src="./assets/spec_squirrel.png" alt="Shady Squirrel" class="strip-sprite bounce-c" />
+        </div>
+        <p class="title-blurb">
+          Tiger Woods precision aiming &amp; True-Swing throws meet Mario Tennis Zone Super Shots — all inside a vibrant PaRappa paper-cutout Shady Oaks Park!
+        </p>
+        <div class="title-buttons">
+          <button class="comic-btn primary-lg pulse-cta" id="btn-start-round">🥏 PLAY SHADY OAKS (HOLE 1)</button>
+          <button class="comic-btn secondary-lg" id="btn-pick-hole">🗺️ PICK ANY HOLE (1–18)</button>
+        </div>
+        <div class="controls-legend">
+          <span><strong>A/D or ←/→</strong> Aim</span>
+          <span><strong>Q/E</strong> Hyzer Tilt</span>
+          <span><strong>Drag Swing / Space</strong> Throw</span>
+          <span><strong>1–4</strong> Discs</span>
+          <span><strong>C</strong> Scout Pin</span>
+          <span><strong>Mid-Air Tap</strong> Air Curl!</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

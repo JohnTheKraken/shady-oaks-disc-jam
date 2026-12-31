@@ -1,0 +1,18 @@
+{
+  "name": "shady-oaks-disc-jam",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5185",
+    "build": "vite build --base=./",
+    "preview": "vite preview --host 0.0.0.0 --port 5185",
+    "typecheck": "node --check src/main.js src/game/game.js src/game/scene.js src/game/physics.js src/data/course.js src/data/discs.js src/audio/sound.js"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

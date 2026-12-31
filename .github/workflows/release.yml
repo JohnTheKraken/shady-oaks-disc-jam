@@ -1,0 +1,89 @@
+name: Release Shady Oaks Disc Jam
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies and build
+        run: |
+          npm ci
+          npm run typecheck
+          npx vite build --base=./
+
+      - name: Package ShadyOaksDiscJam-Portable.zip and update.json
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p release/_stage/Game
+          cp -r dist/* release/_stage/Game/
+
+          (cd release/_stage && zip -rq ../ShadyOaksDiscJam-Portable.zip .)
+          if [ -f shady-oaks-disc-jam.jpg ]; then
+            cp shady-oaks-disc-jam.jpg release/shady-oaks-disc-jam.jpg
+          fi
+
+          VERSION="${RELEASE_TAG#v}"
+          SIZE=$(stat -c%s release/ShadyOaksDiscJam-Portable.zip)
+          HASH=$(sha1sum release/ShadyOaksDiscJam-Portable.zip | awk '{print $1}')
+          DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+          cat <<EOF > release/update.json
+          {
+            "format": 1,
+            "id": "shady-oaks-disc-jam",
+            "name": "Shady Oaks Disc Jam!",
+            "version": "${VERSION}",
+            "date": "${DATE}",
+            "size": ${SIZE},
+            "notes": [
+              "3D PaRappa-style paper-cutout disc golf game set at Shady Oaks Disc Golf Course in Orangevale, California (18 holes, Par 54, 5,152 ft)",
+              "Combines Tiger Woods True-Swing & Scout-Pin controls with Mario Tennis Zone Super Shots, Air Curl boosts, Star Rings, and 100% generative AI art assets"
+            ],
+            "download": "https://github.com/JohnTheKraken/shady-oaks-disc-jam/releases/download/${RELEASE_TAG}/ShadyOaksDiscJam-Portable.zip",
+            "hash": "${HASH}"
+          }
+          EOF
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          ASSETS=(release/ShadyOaksDiscJam-Portable.zip release/update.json)
+          if [ -f release/shady-oaks-disc-jam.jpg ]; then
+            ASSETS+=(release/shady-oaks-disc-jam.jpg)
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              --title "Shady Oaks Disc Jam! ${VERSION}" \
+              --notes "- Initial Kraken Games Studio release of Shady Oaks Disc Jam!
+          - Installable and playable directly inside Kraken Launcher" \
+              "${ASSETS[@]}"
+          fi
