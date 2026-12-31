@@ -46,6 +46,7 @@ export function createDiscLaunchState({
     roll: tiltRad,
     spin: 1.0,
     age: 0,
+    groundTime: 0,
     bounces: 0,
     handSign,
     disc,
@@ -177,23 +178,64 @@ export function stepDiscPhysics(state, hole, dt, callbacks = {}) {
       }
     }
   } else {
-    // Ground sliding / hill rolling
+    // Ground sliding / hill settling with Coulomb static & kinetic grass friction
+    state.groundTime += dt;
     const groundY = hole.getHeight(state.x, state.z);
-    // Estimate terrain slope for Harry's Hill roll-aways
+
+    // If a disc rolls down a creek bank into water, splash & settle immediately
+    if (isPointInCreek(hole, state.x, state.z)) {
+      state.vx = state.vy = state.vz = 0;
+      state.y = groundY + 0.06;
+      state.resting = true;
+      state.isOB = true;
+      state.obReason = hole.creek.isPool ? 'Vernal Pool OB!' : 'Splash! Creek OB!';
+      if (callbacks.onSplash) callbacks.onSplash(state);
+      if (callbacks.onRest) callbacks.onRest(state);
+      return;
+    }
+
+    // Estimate terrain slope for realistic Harry's Hill roll-aways without endless creeping
     const eps = 0.5;
     const dhx = (hole.getHeight(state.x + eps, state.z) - hole.getHeight(state.x - eps, state.z)) / (2 * eps);
     const dhz = (hole.getHeight(state.x, state.z + eps) - hole.getHeight(state.x, state.z - eps)) / (2 * eps);
-    state.vx -= dhx * 7.5 * dt;
-    state.vz -= dhz * 7.5 * dt;
+    const slopeMag = Math.hypot(dhx, dhz);
 
-    const friction = state.style.id === 'HYZER' ? 5.6 : 3.6;
-    const drop = Math.max(0, 1 - friction * dt);
+    // Only slopes steeper than static grass grip (~12 deg) pull a sliding disc, and fade out as it lays flat
+    const staticSlopeThreshold = state.style.id === 'HYZER' ? 0.28 : 0.20;
+    if (slopeMag > staticSlopeThreshold && state.groundTime < 2.2) {
+      const excessSlope = slopeMag - staticSlopeThreshold;
+      const slopePull = Math.min(3.2, excessSlope * 5.0);
+      state.vx -= (dhx / slopeMag) * slopePull * dt;
+      state.vz -= (dhz / slopeMag) * slopePull * dt;
+    }
+
+    // Combine viscous drag + Coulomb constant kinetic friction so speed always reaches 0 cleanly
+    const viscous = state.style.id === 'HYZER' ? 4.8 : 3.2;
+    const drop = Math.max(0, 1 - viscous * dt);
     state.vx *= drop;
     state.vz *= drop;
+
+    const spdAfterDrag = Math.hypot(state.vx, state.vz);
+    const coulombDecel = (state.style.id === 'HYZER' ? 6.2 : 4.2) * dt;
+    if (spdAfterDrag <= coulombDecel) {
+      state.vx = 0;
+      state.vz = 0;
+    } else {
+      const scale = (spdAfterDrag - coulombDecel) / spdAfterDrag;
+      state.vx *= scale;
+      state.vz *= scale;
+    }
+
     state.y = groundY + 0.06;
     state.roll *= Math.pow(0.05, dt);
 
-    if (Math.hypot(state.vx, state.vz) < 0.28) {
+    const finalSpd = Math.hypot(state.vx, state.vz);
+    const shouldSettle =
+      finalSpd < 0.35 ||
+      (state.groundTime > 2.0 && finalSpd < 1.15) ||
+      state.groundTime > 3.6;
+
+    if (shouldSettle) {
       state.vx = 0;
       state.vy = 0;
       state.vz = 0;
