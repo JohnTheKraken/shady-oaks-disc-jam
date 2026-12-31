@@ -1118,6 +1118,215 @@ html, body {
   font-weight: 600;
 }
 
+/* ===== TRANSIENT CAMERA ZOOM TOAST ===== */
+.zoom-toast {
+  position: absolute;
+  top: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 3px 3px 0 var(--ink);
+  padding: 5px 16px;
+  font-family: 'Bangers', cursive;
+  font-size: 18px;
+  letter-spacing: 0.07em;
+  color: var(--ink);
+  z-index: 26;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.zoom-toast.fading {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-6px);
+}
+
+/* ===== SETTINGS MODAL ===== */
+.settings-modal-card {
+  width: min(500px, 94vw);
+  text-align: left;
+  padding: 14px 20px 16px;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.settings-modal-card .modal-sub {
+  margin: 4px 0 10px;
+}
+
+.settings-section {
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 3px 3px 0 var(--ink);
+  padding: 9px 13px;
+  margin-bottom: 10px;
+}
+
+.settings-section-title {
+  font-family: 'Bangers', cursive;
+  font-size: 17px;
+  letter-spacing: 0.07em;
+  color: #d9480f;
+  margin-bottom: 7px;
+  border-bottom: 2.5px dashed rgba(27, 23, 38, 0.2);
+  padding-bottom: 3px;
+}
+
+.setting-row {
+  margin-bottom: 8px;
+}
+
+.setting-row:last-child {
+  margin-bottom: 0;
+}
+
+.setting-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.setting-badge {
+  background: var(--sun);
+  border: 2.5px solid var(--ink);
+  border-radius: 10px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 2px 2px 0 var(--ink);
+  white-space: nowrap;
+}
+
+.comic-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  background: #2b2438;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+}
+
+.comic-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffdf4d, #ff6b2c);
+  border: 3px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.comic-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.comic-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffdf4d, #ff6b2c);
+  border: 3px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  cursor: pointer;
+}
+
+.slider-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #5a526e;
+  margin-top: 5px;
+}
+
+.inline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toggle-label {
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.toggle-label small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #625a76;
+}
+
+.comic-checkbox {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 48px;
+  height: 26px;
+  border-radius: 999px;
+  border: 3px solid var(--ink);
+  background: #d7d2e0;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.comic-checkbox::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2.5px solid var(--ink);
+  transition: transform 0.15s cubic-bezier(.22,1.35,.36,1);
+}
+
+.comic-checkbox:checked {
+  background: var(--lime);
+}
+
+.comic-checkbox:checked::after {
+  transform: translateX(22px);
+}
+
+.zoom-live-row {
+  padding-top: 8px;
+  border-top: 2px solid rgba(27, 23, 38, 0.1);
+}
+
+.zoom-live-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: #3f3854;
+}
+
+.zoom-live-text strong {
+  color: var(--orange);
+  font-family: 'Bangers', cursive;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+
 @media (max-width: 900px) {
   #hud-left { width: 146px; top: 118px; }
   #hud-right { width: 142px; top: 118px; }

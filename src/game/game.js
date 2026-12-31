@@ -7,6 +7,15 @@ import { createDiscLaunchState, stepDiscPhysics, simulatePreviewPath } from './p
 import { CourseScene } from './scene.js';
 import { sound } from '../audio/sound.js';
 
+const SETTINGS_STORAGE_KEY = 'shadyOaksDiscJamSettings';
+const DEFAULT_SETTINGS = {
+  maxZoomDistance: 2.5,
+  zoomSpeed: 1.0,
+  invertZoom: false,
+  musicEnabled: true,
+  sfxEnabled: true
+};
+
 export class DiscGolfGame {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
@@ -26,6 +35,13 @@ export class DiscGolfGame {
     this.selectedDiscIdx = 1; // Shady Hawk default on Hole 1
     this.shotStyle = 'FLAT';
     this.scoutCam = false;
+
+    // World of Warcraft-style smooth scroll camera zoom & persisted user settings
+    this.settings = this.loadSettings();
+    this.minZoom = 0.45;
+    this.targetZoom = 1.0;
+    this.currentZoom = 1.0;
+    this.zoomToastTimer = null;
 
     // Mario Tennis Groove & Arcade Points
     this.groove = 35; // Start with 35% so 1 great shot or 1 Star Ring unlocks Super Shot quickly!
@@ -48,7 +64,42 @@ export class DiscGolfGame {
     this.canvasDrag = { active: false, lastX: 0 };
 
     this.cacheDom();
+    this.applyAudioSettings();
+    this.syncSettingsUI();
     this.bindEvents();
+  }
+
+  loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (!raw) return { ...DEFAULT_SETTINGS };
+      const parsed = JSON.parse(raw);
+      return {
+        maxZoomDistance: Math.max(1.2, Math.min(4.0, Number(parsed.maxZoomDistance) || DEFAULT_SETTINGS.maxZoomDistance)),
+        zoomSpeed: Math.max(0.5, Math.min(2.0, Number(parsed.zoomSpeed) || DEFAULT_SETTINGS.zoomSpeed)),
+        invertZoom: Boolean(parsed.invertZoom),
+        musicEnabled: parsed.musicEnabled !== undefined ? Boolean(parsed.musicEnabled) : DEFAULT_SETTINGS.musicEnabled,
+        sfxEnabled: parsed.sfxEnabled !== undefined ? Boolean(parsed.sfxEnabled) : DEFAULT_SETTINGS.sfxEnabled
+      };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }
+
+  applyAudioSettings() {
+    sound.setMusicEnabled(this.settings.musicEnabled);
+    sound.setSfxEnabled(this.settings.sfxEnabled);
+    if (this.el && this.el.btnMusic) {
+      this.el.btnMusic.textContent = this.settings.musicEnabled ? '🔊' : '🔇';
+    }
   }
 
   cacheDom() {
@@ -101,7 +152,18 @@ export class DiscGolfGame {
       btnNextHole: document.getElementById('btn-next-hole'),
       scorecardModal: document.getElementById('scorecard-modal'),
       scorecardGrid: document.getElementById('scorecard-grid'),
-      btnMusic: document.getElementById('btn-music')
+      btnMusic: document.getElementById('btn-music'),
+      btnSettings: document.getElementById('btn-settings'),
+      settingsModal: document.getElementById('settings-modal'),
+      sliderMaxZoom: document.getElementById('slider-max-zoom'),
+      valMaxZoom: document.getElementById('val-max-zoom'),
+      sliderZoomSpeed: document.getElementById('slider-zoom-speed'),
+      valZoomSpeed: document.getElementById('val-zoom-speed'),
+      chkInvertZoom: document.getElementById('chk-invert-zoom'),
+      valCurrentZoom: document.getElementById('val-current-zoom'),
+      chkMusic: document.getElementById('chk-music'),
+      chkSfx: document.getElementById('chk-sfx'),
+      zoomToast: document.getElementById('zoom-toast')
     };
   }
 
@@ -613,11 +675,77 @@ export class DiscGolfGame {
     this.el.scorecardModal.classList.remove('hidden');
   }
 
+  // ===== SETTINGS & WOW CAMERA ZOOM HELPERS =====
+  getMaxZoomLabel(val) {
+    if (val <= 1.5) return `${val.toFixed(1)}x (Close)`;
+    if (val <= 2.2) return `${val.toFixed(1)}x (Classic)`;
+    if (val <= 3.1) return `${val.toFixed(1)}x (Far)`;
+    return `${val.toFixed(1)}x (WoW Max)`;
+  }
+
+  syncSettingsUI() {
+    if (!this.el || !this.el.sliderMaxZoom) return;
+    this.el.sliderMaxZoom.value = String(this.settings.maxZoomDistance);
+    this.el.valMaxZoom.textContent = this.getMaxZoomLabel(this.settings.maxZoomDistance);
+    this.el.sliderZoomSpeed.value = String(this.settings.zoomSpeed);
+    this.el.valZoomSpeed.textContent = `${this.settings.zoomSpeed.toFixed(1)}x`;
+    this.el.chkInvertZoom.checked = this.settings.invertZoom;
+    this.el.chkMusic.checked = this.settings.musicEnabled;
+    this.el.chkSfx.checked = this.settings.sfxEnabled;
+    this.el.valCurrentZoom.textContent = `${this.targetZoom.toFixed(2)}x`;
+    if (this.el.btnMusic) {
+      this.el.btnMusic.textContent = this.settings.musicEnabled ? '🔊' : '🔇';
+    }
+  }
+
+  isSettingsOpen() {
+    return this.el.settingsModal && !this.el.settingsModal.classList.contains('hidden');
+  }
+
+  openSettings() {
+    this.syncSettingsUI();
+    this.el.settingsModal.classList.remove('hidden');
+    sound.playClick(640);
+  }
+
+  closeSettings() {
+    this.el.settingsModal.classList.add('hidden');
+    sound.playClick(500);
+  }
+
+  adjustZoom(deltaSteps, showToast = true) {
+    const step = 0.16 * this.settings.zoomSpeed;
+    const next = Math.max(this.minZoom, Math.min(this.settings.maxZoomDistance, this.targetZoom + deltaSteps * step));
+    this.targetZoom = Math.round(next * 100) / 100;
+    if (this.el.valCurrentZoom) {
+      this.el.valCurrentZoom.textContent = `${this.targetZoom.toFixed(2)}x`;
+    }
+    if (showToast) {
+      this.showZoomToast(`🔍 ZOOM ${this.targetZoom.toFixed(1)}x / ${this.settings.maxZoomDistance.toFixed(1)}x MAX`);
+    }
+  }
+
+  showZoomToast(text) {
+    if (!this.el.zoomToast) return;
+    this.el.zoomToast.textContent = text;
+    this.el.zoomToast.classList.remove('hidden', 'fading');
+    clearTimeout(this.zoomToastTimer);
+    this.zoomToastTimer = setTimeout(() => {
+      this.el.zoomToast.classList.add('fading');
+      setTimeout(() => {
+        if (this.el.zoomToast.classList.contains('fading')) {
+          this.el.zoomToast.classList.add('hidden');
+        }
+      }, 240);
+    }, 950);
+  }
+
   // ===== CAMERA DIRECTOR =====
   updateCamera(snap = false) {
     if (!this.hole) return;
     const pos = new THREE.Vector3();
     const look = new THREE.Vector3();
+    const zScale = this.currentZoom;
 
     if (this.mode === 'TITLE') {
       const t = this.scene.time * 0.25;
@@ -629,38 +757,54 @@ export class DiscGolfGame {
       const speedH = Math.hypot(d.vx, d.vz);
       const dirX = speedH > 0.8 ? d.vx / speedH : Math.sin(this.aimYaw);
       const dirZ = speedH > 0.8 ? d.vz / speedH : Math.cos(this.aimYaw);
+      const flightZoom = Math.max(0.65, Math.min(2.6, zScale));
 
       // Dramatic Ace-Watch camera swoop when approaching basket!
       const distBasket = Math.hypot(d.x - this.hole.basket.x, d.z - this.hole.basket.z);
       if (distBasket < 13 && d.inAir) {
-        pos.set(d.x - dirX * 5.2 + 2.4, Math.max(d.y + 1.4, this.hole.getHeight(d.x, d.z) + 2.1), d.z - dirZ * 5.2);
+        pos.set(
+          d.x - dirX * (5.2 * flightZoom) + 2.4,
+          Math.max(d.y + 1.4 * flightZoom, this.hole.getHeight(d.x, d.z) + 2.1),
+          d.z - dirZ * (5.2 * flightZoom)
+        );
         look.set(this.hole.basket.x, this.hole.getHeight(this.hole.basket.x, this.hole.basket.z) + 1.2, this.hole.basket.z);
       } else {
-        pos.set(d.x - dirX * 6.8, Math.max(d.y + 2.3, this.hole.getHeight(d.x, d.z) + 2.4), d.z - dirZ * 6.8);
+        pos.set(
+          d.x - dirX * (6.8 * flightZoom),
+          Math.max(d.y + 2.3 * flightZoom, this.hole.getHeight(d.x, d.z) + 2.4),
+          d.z - dirZ * (6.8 * flightZoom)
+        );
         look.set(d.x + dirX * 10, d.y + 0.3, d.z + dirZ * 10);
       }
     } else if (this.mode === 'HOLE_DONE') {
       const t = this.scene.time * 1.1;
       const by = this.hole.getHeight(this.hole.basket.x, this.hole.basket.z);
-      pos.set(this.hole.basket.x + Math.sin(t) * 6.5, by + 3.2, this.hole.basket.z - Math.cos(t) * 6.5);
+      const orbitDist = 6.5 * Math.max(0.65, Math.min(2.4, zScale));
+      pos.set(this.hole.basket.x + Math.sin(t) * orbitDist, by + 3.2 * Math.max(0.75, Math.min(2.2, zScale)), this.hole.basket.z - Math.cos(t) * orbitDist);
       look.set(this.hole.basket.x, by + 1.3, this.hole.basket.z);
     } else if (this.scoutCam) {
-      // Tiger Woods Aerial Scout Pin Camera!
+      // Tiger Woods Aerial Scout Pin Camera (zoomable via scroll wheel!)
       const by = this.hole.getHeight(this.hole.basket.x, this.hole.basket.z);
       const dx = this.hole.basket.x - this.lie.x;
       const dz = this.hole.basket.z - this.lie.z;
       const d = Math.max(1, Math.hypot(dx, dz));
-      pos.set(this.hole.basket.x - (dx / d) * 16, by + 11.5, this.hole.basket.z - (dz / d) * 16);
+      const scoutDist = 16 * zScale;
+      const scoutUp = 11.5 * (0.55 + 0.45 * zScale);
+      pos.set(this.hole.basket.x - (dx / d) * scoutDist, by + scoutUp, this.hole.basket.z - (dz / d) * scoutDist);
       look.set(this.hole.basket.x, by + 1.1, this.hole.basket.z);
     } else {
-      // Classic Tiger Woods Behind-The-Golfer Aiming Camera
+      // Classic Tiger Woods Behind-The-Golfer Camera + WoW Scroll Zoom!
       const gy = this.hole.getHeight(this.lie.x, this.lie.z);
       const fx = Math.sin(this.aimYaw);
       const fz = Math.cos(this.aimYaw);
-      const camBack = this.isPuttingRange() ? 4.8 : 6.4;
-      const camUp = this.isPuttingRange() ? 2.4 : 3.2;
+      const baseBack = this.isPuttingRange() ? 4.8 : 6.4;
+      const baseUp = this.isPuttingRange() ? 2.4 : 3.2;
+      const camBack = baseBack * zScale;
+      // Gently gain elevation as you zoom further out (World of Warcraft bird's-eye feel!)
+      const camUp = baseUp * (0.42 + 0.58 * zScale) + Math.max(0, zScale - 1.4) * 1.45;
+      const lookAhead = 22 + Math.max(0, zScale - 1.0) * 8;
       pos.set(this.lie.x - fx * camBack, gy + camUp, this.lie.z - fz * camBack);
-      look.set(this.lie.x + fx * 22, gy + 1.85, this.lie.z + fz * 22);
+      look.set(this.lie.x + fx * lookAhead, gy + 1.85, this.lie.z + fz * lookAhead);
     }
 
     this.scene.setCameraTarget(pos, look, snap);
@@ -671,6 +815,9 @@ export class DiscGolfGame {
     requestAnimationFrame((t) => this.loop(t));
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
+
+    // Smooth World of Warcraft-style camera zoom spring
+    this.currentZoom += (this.targetZoom - this.currentZoom) * Math.min(1, dt * 10);
 
     if (this.hitStopTimer > 0) {
       this.hitStopTimer -= dt;
@@ -770,7 +917,70 @@ export class DiscGolfGame {
     });
     this.el.btnMusic.addEventListener('click', () => {
       const on = sound.toggleMusic();
-      this.el.btnMusic.textContent = on ? '🔊' : '🔇';
+      this.settings.musicEnabled = on;
+      this.saveSettings();
+      this.syncSettingsUI();
+    });
+
+    // Settings Modal (WoW Max Camera Zoom Distance & Audio)
+    this.el.btnSettings.addEventListener('click', () => this.openSettings());
+    document.getElementById('btn-close-settings').addEventListener('click', () => this.closeSettings());
+    document.getElementById('btn-settings-done').addEventListener('click', () => this.closeSettings());
+    this.el.settingsModal.addEventListener('click', (e) => {
+      if (e.target === this.el.settingsModal) this.closeSettings();
+    });
+
+    this.el.sliderMaxZoom.addEventListener('input', (e) => {
+      const val = Math.max(1.2, Math.min(4.0, parseFloat(e.target.value) || DEFAULT_SETTINGS.maxZoomDistance));
+      this.settings.maxZoomDistance = Math.round(val * 10) / 10;
+      if (this.targetZoom > this.settings.maxZoomDistance) {
+        this.targetZoom = this.settings.maxZoomDistance;
+      }
+      this.saveSettings();
+      this.syncSettingsUI();
+    });
+
+    this.el.sliderZoomSpeed.addEventListener('input', (e) => {
+      const val = Math.max(0.5, Math.min(2.0, parseFloat(e.target.value) || DEFAULT_SETTINGS.zoomSpeed));
+      this.settings.zoomSpeed = Math.round(val * 10) / 10;
+      this.saveSettings();
+      this.syncSettingsUI();
+    });
+
+    this.el.chkInvertZoom.addEventListener('change', (e) => {
+      this.settings.invertZoom = !!e.target.checked;
+      this.saveSettings();
+    });
+
+    document.getElementById('btn-reset-zoom').addEventListener('click', () => {
+      this.targetZoom = 1.0;
+      sound.playClick(600);
+      this.syncSettingsUI();
+      this.showZoomToast('🔍 ZOOM RESET (1.0x)');
+    });
+
+    this.el.chkMusic.addEventListener('change', (e) => {
+      this.settings.musicEnabled = !!e.target.checked;
+      this.applyAudioSettings();
+      this.saveSettings();
+      this.syncSettingsUI();
+    });
+
+    this.el.chkSfx.addEventListener('change', (e) => {
+      this.settings.sfxEnabled = !!e.target.checked;
+      this.applyAudioSettings();
+      this.saveSettings();
+      this.syncSettingsUI();
+    });
+
+    document.getElementById('btn-settings-defaults').addEventListener('click', () => {
+      this.settings = { ...DEFAULT_SETTINGS };
+      this.targetZoom = 1.0;
+      this.applyAudioSettings();
+      this.saveSettings();
+      this.syncSettingsUI();
+      sound.playClick(580);
+      this.showZoomToast('⚙️ DEFAULTS RESTORED');
     });
 
     // Hole complete modal
@@ -915,10 +1125,54 @@ export class DiscGolfGame {
     document.getElementById('btn-curl-boost').addEventListener('click', () => this.applyAirCurl('BOOST'));
     document.getElementById('btn-curl-right').addEventListener('click', () => this.applyAirCurl('RIGHT'));
 
+    // World of Warcraft-style Mouse Scroll Wheel Camera Zoom
+    window.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.mode === 'TITLE') return;
+        // Let modals scroll normally when open
+        if (
+          this.isSettingsOpen() ||
+          !this.el.scorecardModal.classList.contains('hidden') ||
+          !this.el.holeModal.classList.contains('hidden')
+        ) {
+          return;
+        }
+        e.preventDefault();
+        const dir = Math.sign(e.deltaY); // +1 = scroll down (zoom out), -1 = scroll up (zoom in)
+        if (dir === 0) return;
+        const signed = this.settings.invertZoom ? -dir : dir;
+        this.adjustZoom(signed, true);
+      },
+      { passive: false }
+    );
+
     // Keyboard controls
     window.addEventListener('keydown', (e) => {
       if (this.keys[e.code]) return;
       this.keys[e.code] = true;
+
+      if (e.code === 'Escape' && this.mode !== 'TITLE') {
+        if (!this.el.scorecardModal.classList.contains('hidden')) {
+          this.el.scorecardModal.classList.add('hidden');
+        } else if (this.isSettingsOpen()) {
+          this.closeSettings();
+        } else {
+          this.openSettings();
+        }
+        return;
+      }
+
+      if (this.isSettingsOpen()) return;
+
+      if (e.code === 'Equal' || e.code === 'NumpadAdd') {
+        if (this.mode !== 'TITLE') this.adjustZoom(-1, true);
+        return;
+      }
+      if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
+        if (this.mode !== 'TITLE') this.adjustZoom(1, true);
+        return;
+      }
 
       if (this.mode === 'FLIGHT') {
         if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.applyAirCurl('LEFT');

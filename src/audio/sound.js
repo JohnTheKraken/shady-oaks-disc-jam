@@ -34,7 +34,11 @@ class SoundEngine {
   }
 
   toggleMusic() {
-    this.musicEnabled = !this.musicEnabled;
+    return this.setMusicEnabled(!this.musicEnabled);
+  }
+
+  setMusicEnabled(enabled) {
+    this.musicEnabled = !!enabled;
     if (this.musicEnabled) {
       this.ensureContext();
       this.startGroove();
@@ -43,6 +47,11 @@ class SoundEngine {
       this.grooveTimer = null;
     }
     return this.musicEnabled;
+  }
+
+  setSfxEnabled(enabled) {
+    this.muted = !enabled;
+    return !this.muted;
   }
 
   playBeatStep(step) {

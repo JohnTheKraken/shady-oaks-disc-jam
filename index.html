@@ -60,9 +60,13 @@
           <span class="score-val" id="hud-total-score">E</span>
         </div>
         <button id="btn-scorecard" class="comic-btn mini-btn" title="Course Map & Scorecard">📋</button>
+        <button id="btn-settings" class="comic-btn mini-btn" title="Camera & Game Settings (ESC)">⚙️</button>
         <button id="btn-music" class="comic-btn mini-btn" title="Toggle Funky Groove Audio">🔊</button>
       </div>
     </header>
+
+    <!-- TRANSIENT CAMERA ZOOM INDICATOR -->
+    <div id="zoom-toast" class="zoom-toast hidden" aria-live="polite">🔍 ZOOM 1.0x</div>
 
     <!-- CADDY TIP BANNER -->
     <div id="caddy-tip-bar" class="hud-hidden">
@@ -189,6 +193,84 @@
       </div>
     </div>
 
+    <!-- SETTINGS MODAL (CAMERA ZOOM & AUDIO) -->
+    <div id="settings-modal" class="modal-backdrop hidden">
+      <div class="comic-modal settings-modal-card">
+        <div class="modal-header-row">
+          <h2>⚙️ SETTINGS</h2>
+          <button class="comic-btn mini-btn" id="btn-close-settings">✕</button>
+        </div>
+        <p class="modal-sub">Tune your camera zoom distance (World of Warcraft style) and audio preferences.</p>
+
+        <div class="settings-section">
+          <div class="settings-section-title">🎥 CAMERA</div>
+
+          <div class="setting-row">
+            <div class="setting-header">
+              <label for="slider-max-zoom">Max Camera Zoom Distance</label>
+              <span class="setting-badge" id="val-max-zoom">2.5x (Far)</span>
+            </div>
+            <input type="range" id="slider-max-zoom" class="comic-slider" min="1.2" max="4.0" step="0.1" value="2.5" />
+            <div class="slider-ticks">
+              <span>1.2x Close</span>
+              <span>2.0x Classic</span>
+              <span>3.0x Far</span>
+              <span>4.0x WoW Max</span>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-header">
+              <label for="slider-zoom-speed">Scroll Wheel Zoom Speed</label>
+              <span class="setting-badge" id="val-zoom-speed">1.0x</span>
+            </div>
+            <input type="range" id="slider-zoom-speed" class="comic-slider" min="0.5" max="2.0" step="0.1" value="1.0" />
+            <div class="slider-ticks">
+              <span>Slow</span>
+              <span>Normal</span>
+              <span>Snappy</span>
+            </div>
+          </div>
+
+          <div class="setting-row inline-row">
+            <label for="chk-invert-zoom" class="toggle-label">
+              <span>Invert Scroll Wheel Zoom</span>
+              <small>Flip scroll-up / scroll-down direction</small>
+            </label>
+            <input type="checkbox" id="chk-invert-zoom" class="comic-checkbox" />
+          </div>
+
+          <div class="setting-row inline-row zoom-live-row">
+            <span class="zoom-live-text">Current Zoom: <strong id="val-current-zoom">1.0x</strong></span>
+            <button class="comic-btn" id="btn-reset-zoom">↺ RESET ZOOM</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">🎵 AUDIO</div>
+          <div class="setting-row inline-row">
+            <label for="chk-music" class="toggle-label">
+              <span>Funky Groove Music</span>
+              <small>112 BPM PaRappa-style course soundtrack</small>
+            </label>
+            <input type="checkbox" id="chk-music" class="comic-checkbox" checked />
+          </div>
+          <div class="setting-row inline-row">
+            <label for="chk-sfx" class="toggle-label">
+              <span>Sound Effects</span>
+              <small>Whooshes, tree bonks, splashes &amp; Mach-X chains</small>
+            </label>
+            <input type="checkbox" id="chk-sfx" class="comic-checkbox" checked />
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="comic-btn secondary-lg" id="btn-settings-defaults">↺ DEFAULTS</button>
+          <button class="comic-btn primary-lg" id="btn-settings-done">DONE</button>
+        </div>
+      </div>
+    </div>
+
     <!-- TITLE SCREEN OVERLAY -->
     <div id="title-screen">
       <div class="title-card">
@@ -208,11 +290,12 @@
         </div>
         <div class="controls-legend">
           <span><strong>A/D or ←/→</strong> Aim</span>
+          <span><strong>Scroll Wheel</strong> Camera Zoom</span>
           <span><strong>Q/E</strong> Hyzer Tilt</span>
           <span><strong>Drag Swing / Space</strong> Throw</span>
           <span><strong>1–4</strong> Discs</span>
           <span><strong>C</strong> Scout Pin</span>
-          <span><strong>Mid-Air Tap</strong> Air Curl!</span>
+          <span><strong>ESC</strong> Settings</span>
         </div>
       </div>
     </div>
